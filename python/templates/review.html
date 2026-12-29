@@ -1,0 +1,284 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Enquiry Review | Academy</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 35px 20px;
+            background: #f4f6f8;
+            color: #20242a;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .header {
+            margin-bottom: 25px;
+        }
+
+        .header h1 {
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #697586;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 17px;
+            margin-top: 0;
+            margin-bottom: 18px;
+        }
+
+        .student-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .field-label {
+            color: #6b7280;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .field-value {
+            font-weight: 600;
+        }
+
+        .priority {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #fff1e6;
+            color: #b45309;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .summary {
+            line-height: 1.6;
+            color: #4b5563;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 230px;
+            padding: 15px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: 2px solid #2563eb;
+            border-color: #2563eb;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 22px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .approve {
+            background: #15803d;
+            color: white;
+        }
+
+        .reject {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #message {
+            margin-top: 18px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            .student-info {
+                grid-template-columns: 1fr;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+
+        <header class="header">
+            <h1>Student Enquiry Review</h1>
+            <p>Review the AI-generated response before contacting the student.</p>
+        </header>
+
+        <section class="card">
+            <h2 class="section-title">Student Information</h2>
+
+            <div class="student-info">
+                <div>
+                    <div class="field-label">Student Name</div>
+                    <div class="field-value" id="studentName">{{ student.name }}</div>
+                </div>
+
+                <div>
+                    <div class="field-label">Email Address</div>
+                    <div class="field-value" id="studentEmail">{{ student.email }}</div>
+                </div>
+
+                <div>
+                    <div class="field-label">Course Interest</div>
+                    <div class="field-value" id="course">{{ student.course }}</div>
+                </div>
+
+                <div>
+                    <div class="field-label">AI Priority</div>
+                    <div id="priority">{{ student.priority }}</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 class="section-title">AI Analysis</h2>
+            <p class="summary" id="summary">{{ student.summary }}</p>
+        </section>
+
+        <section class="card">
+            <h2 class="section-title">Review Email Draft</h2>
+
+            <p class="field-label">
+                You can modify the message before approving it.
+            </p>
+
+            <textarea id="replyDraft"
+                placeholder="The AI-generated reply will appear here...">{{ student.reply_draft }}</textarea>
+
+            <div class="actions">
+                <button class="approve" id="approveButton">
+                    Approve & Send
+                </button>
+
+                <button class="reject" id="rejectButton">
+                    Reject Draft
+                </button>
+            </div>
+
+            <div id="message"></div>
+        </section>
+
+    </main>
+
+<script>
+    const approveButton = document.getElementById("approveButton");
+    const rejectButton = document.getElementById("rejectButton");
+    const replyDraft = document.getElementById("replyDraft");
+    const message = document.getElementById("message");
+
+    async function submitDecision(decision) {
+
+        const finalReply = replyDraft.value.trim();
+
+        if (decision === "APPROVED" && !finalReply) {
+            message.textContent = "Please enter a reply before approving.";
+            message.style.color = "#dc2626";
+            return;
+        }
+
+        // Prevent duplicate submissions
+        approveButton.disabled = true;
+        rejectButton.disabled = true;
+
+        message.textContent = "Submitting your decision...";
+        message.style.color = "#6b7280";
+
+        try {
+            const response = await fetch("/review/decision", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    decision: decision,
+                    final_reply: decision === "APPROVED" ? finalReply : null,
+                    reviewer: "Demo Academy Staff"
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Something went wrong.");
+            }
+
+            if (decision === "APPROVED") {
+                message.textContent =
+                    "Reply approved successfully! Email sending is not connected yet.";
+                message.style.color = "#15803d";
+            } else {
+                message.textContent =
+                    "Draft rejected. No email was sent.";
+                message.style.color = "#dc2626";
+            }
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#dc2626";
+
+            // Re-enable buttons if submission failed
+            approveButton.disabled = false;
+            rejectButton.disabled = false;
+        }
+    }
+
+    approveButton.addEventListener("click", () => {
+        submitDecision("APPROVED");
+    });
+
+    rejectButton.addEventListener("click", () => {
+        submitDecision("REJECTED");
+    });
+</script>
+
+</body>
+</html>

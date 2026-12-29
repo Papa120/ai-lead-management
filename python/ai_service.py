@@ -93,6 +93,7 @@ def analyze_enquiry(enquiry: dict) -> dict:
         ai_content = result["message"]["content"]
 
         analysis = json.loads(ai_content)
+        
 
         required_fields = [
             "category",
